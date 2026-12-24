@@ -44,6 +44,10 @@ fit3 = pf.feols("Y ~ X1 + X2 | f1", data = df)
   longer public. They are internal to the estimators: choose the correction with
   `pf.ssc()`. Standard errors are unchanged
   ([#2248](https://github.com/py-econometrics/pyfixest/pull/2248)).
+- `event_study(estimator="saturated")` drops cohorts that are treated in every
+  observed period, with a warning. Before, they entered the regression without a
+  reference period, and `fit.aggregate()` returned wrong estimates or raised a
+  `KeyError`.
 - `fit.wald_test()` returns its result and no longer stores it in `fit.wald`.
   `fit.wald` is now always the joint test that every coefficient is zero under
   the current variance estimator. Code that read `fit.wald` after

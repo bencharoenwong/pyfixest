@@ -132,6 +132,57 @@ def test_did2s_quoted_reference(data):
 # test errors
 
 
+@pytest.mark.parametrize("cohort", [0.5, 1])
+def test_saturated_event_study_drops_always_treated(cohort):
+    """Cohorts treated in every observed period do not enter the estimates."""
+    panel = pd.DataFrame(
+        [(unit, time) for unit in range(60) for time in range(1, 9)],
+        columns=["unit", "time"],
+    )
+    panel["g"] = np.select([panel["unit"] < 20, panel["unit"] < 40], [cohort, 5], 0)
+    treated = (panel["g"] > 0) & (panel["time"] >= panel["g"])
+    panel["y"] = 0.5 * panel["unit"] + panel["time"] + 2.0 * treated
+
+    with pytest.warns(UserWarning, match="160 observations dropped"):
+        fit = event_study(
+            panel,
+            yname="y",
+            idname="unit",
+            tname="time",
+            gname="g",
+            estimator="saturated",
+        )
+
+    estimates = fit.aggregate()["Estimate"].astype(float)
+    event_time = estimates.index.astype(float)
+    assert fit._N == 320
+    assert event_time.tolist() == [-4, -3, -2, 0, 1, 2, 3]
+    np.testing.assert_allclose(
+        estimates, np.where(event_time >= 0, 2.0, 0.0), atol=1e-8
+    )
+
+
+@pytest.mark.parametrize("other_cohorts", [[0, 0], [3, 4]])
+def test_saturated_event_study_nothing_left_to_compare(other_cohorts):
+    """Without always-treated cohorts, both comparison groups must remain."""
+    panel = pd.DataFrame(
+        [(unit, time) for unit in range(10) for time in range(1, 5)],
+        columns=["unit", "time"],
+    )
+    panel["g"] = np.array([1, *other_cohorts])[panel["unit"] % 3]
+    panel["y"] = 0.5 * panel["unit"] + panel["time"]
+
+    with pytest.raises(ValueError, match="treated in every observed period"):
+        event_study(
+            panel,
+            yname="y",
+            idname="unit",
+            tname="time",
+            gname="g",
+            estimator="saturated",
+        )
+
+
 # Test case for 'data' must be a pandas DataFrame
 def test_event_study_invalid_data_type(data):
     with pytest.raises(TypeError, match="data must be a pandas DataFrame"):

@@ -169,6 +169,31 @@ class SaturatedEventStudy(DID):
             att=att,
         )
 
+        # A cohort without untreated observations has no reference period, so its
+        # effects are not identified. Its units are no valid controls either.
+        always_treated = (
+            self._data.groupby(self._gname)["is_treated"].transform("min") == 1
+        )
+        if always_treated.any():
+            cohorts = sorted(
+                self._data.loc[always_treated, self._gname].unique().tolist()
+            )
+            self._data = self._data[~always_treated].reset_index(drop=True)
+            treated = self._data["first_treated_period"] > 0
+            if treated.all() or not treated.any():
+                raise ValueError(
+                    f"The cohorts {self._gname}={cohorts} are treated in every "
+                    "observed period. Without them, the data need never-treated "
+                    "units and at least one treated cohort."
+                )
+            warnings.warn(
+                f"{always_treated.sum()} observations dropped: the cohorts "
+                f"{self._gname}={cohorts} are treated in every observed period, so "
+                "their effects are not identified.",
+                UserWarning,
+                stacklevel=_find_stack_level(),
+            )
+
         if display_warning:
             warnings.warn(
                 "The SaturatedEventStudyClass is currently in beta. Please report any issues you may encounter.",

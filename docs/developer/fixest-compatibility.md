@@ -481,6 +481,26 @@ and a separated level; R 4.5.3 and `fixest` 0.14.1 on 2026-12-03.
 
 **Status:** Intentional; pending maintainer review
 
+### Cohorts treated before the first period
+
+**pyfixest:** `event_study(estimator="saturated")` drops every cohort that is
+treated in all observed periods, with a warning. This includes cohorts with a
+positive `gname` before the first period.
+
+**`fixest`:** `sunab()` in the development version of 0.14.2 (after
+[#694](https://github.com/lrberge/fixest/pull/694)) drops a cohort treated from
+the first period. It keeps a cohort whose value is not among the periods, such
+as an earlier year, as never treated.
+
+**Rationale:** Units that are already treated are not valid controls when
+effects change over time.
+
+**Tests:**
+`tests/test_event_study.py::test_saturated_event_study_drops_always_treated`
+covers both cases.
+
+**Status:** Intentional; pending maintainer review
+
 ## Adding an entry
 
 Add an entry in the same PR that introduces or changes the difference: a
